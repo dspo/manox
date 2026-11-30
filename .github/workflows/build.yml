@@ -83,6 +83,12 @@ jobs:
       - name: Lean napi check
         run: cargo check -p manox-napi --no-default-features --lib
 
+      # The lean headless embed core: session-core/ahp-runtime/ahp with no
+      # default features compile axum-free (no ws-gateway), MCP-free,
+      # terminal-free — gates leg "libs" third half. The static-link embed edge.
+      - name: Lean embed core check
+        run: cargo check -p manox-session-core -p manox-ahp-runtime -p manox-ahp --no-default-features --lib
+
       - name: Save target cache
         if: github.event_name == 'push' && success()
         continue-on-error: true

@@ -4516,6 +4516,7 @@ mod transport_parity {
     /// in-process subscriber and the WebSocket subscriber with the same
     /// `serverSeq` — the property that lets a local window and a remote client
     /// share a session without a second gateway in the process.
+    #[cfg(feature = "ws-gateway")]
     #[tokio::test(flavor = "multi_thread")]
     async fn in_process_and_websocket_legs_share_one_host() {
         // The crate's established test scaffolding (same shape as the fold

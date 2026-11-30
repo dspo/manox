@@ -82,11 +82,18 @@ run_leg "fmt" cargo fmt --all -- --check
 # b) The lean napi edge: the gated-off production arms (no MCP, no WS
 #    gateway) never compile under the full-configuration legs above — this
 #    check is their compile gate (review #790). CI mirrors it in build.yml.
+# c) The lean headless embed core: the in-process host an embedder links
+#    statically (the Qt app). session-core/ahp-runtime/ahp with no default
+#    features must compile axum-free (no ws-gateway), MCP-free, terminal-free.
+#    The ws-gateway arm used to leak axum into this shape via a forced
+#    dependency feature; this leg is the compile gate that keeps it out.
 lib_checks() {
     cargo check \
         -p manox-agent -p manox-session-core -p manox-ahp -p manox-ahp-runtime \
         -p manox-harness -p manox-napi --lib &&
-    cargo check -p manox-napi --no-default-features --lib
+    cargo check -p manox-napi --no-default-features --lib &&
+    cargo check -p manox-session-core -p manox-ahp-runtime -p manox-ahp \
+        --no-default-features --lib
 }
 run_leg "libs" lib_checks
 run_leg "clippy" env RUSTFLAGS="-D warnings" \

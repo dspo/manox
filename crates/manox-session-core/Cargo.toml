@@ -27,8 +27,12 @@ manox-ahp.workspace = true
 # The AHP runtime half: its `SessionRuntime` trait is the seam this gateway
 # implements, so the adapter never names a gateway type. No `terminal` request:
 # this host cannot tap a PTY, and `manox-ahp-runtime` carries that flag in
-# its own default features for out-of-tree hosts that can.
-manox-ahp-runtime = { workspace = true, features = ["ws-gateway"] }
+# its own default features for out-of-tree hosts that can. The runtime's
+# `ws-gateway` arm (its `router()` helper) is NOT forced here: this crate's
+# own `ws/` listener mounts its own upgrade gate and never calls that helper,
+# so the arm is co-elected with this crate's `ws-gateway` feature below.
+# Forcing it unconditionally leaked axum into every lean embed build.
+manox-ahp-runtime = { workspace = true }
 ahp.workspace = true
 ahp-types.workspace = true
 parking_lot.workspace = true
@@ -66,9 +70,12 @@ tracing-subscriber.workspace = true
 
 [features]
 default = ["mcp", "ws-gateway"]
-# The `cx web` loopback WS gateway (axum). The in-process hosts (gpui, napi)
-# never serve HTTP; opting out drops the axum/hyper server stack.
-ws-gateway = ["dep:axum", "manox-ahp/axum-ws"]
+# The `cx web` loopback WS gateway (axum). The in-process hosts (gpui, napi,
+# the Qt embed) never serve HTTP; opting out drops the axum/hyper server
+# stack. `manox-ahp-runtime/ws-gateway` rides along so the runtime's `router()`
+# helper is present exactly when this crate serves the gateway — and absent
+# (axum-free) in a lean embed.
+ws-gateway = ["dep:axum", "manox-ahp/axum-ws", "manox-ahp-runtime/ws-gateway"]
 # The MCP face of the gateway: the agent-side registry *and* the ahp-runtime
 # half that seeds customizations and serves start/stop. The two halves are
 # co-elected — seeding without the gateway arms gives clients a server list
