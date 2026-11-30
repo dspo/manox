@@ -92,8 +92,15 @@ cargo tree -p manox-session-core --no-default-features -e normal | grep -i axum
 - codemode / tools-pipe（QuickJS；`CodeModeToggle` 默认 Off，但 crate 仍链入）
 - title agent / approval review agent（额外 LLM 旁路）
 
-剪裁这些域会改动 journal 词汇（lean build 不写对应行），需同时定下
-**journal 兼容契约**（隔离状态根 vs 保留 fold 仅不订阅），见集成评估。
+门控这些域**只作用于逻辑层**（driver/tools/通道 + 重依赖），**不作用于
+journal schema 层**。`core/session/event` 的域事件 payload 是 opaque
+`JsonValue`/基本类型，零依赖域逻辑模块——所以词汇由构造恒全：lean build
+仍认识全部事件、能 fold 任何 journal，被关域的行只是「不生产」而非「不认识」。
+**无需兼容契约、无需隔离状态根、无需版本轴**；严格拒收只对真正未知的行生效。
+
+结构原则：feature 门控作用于逻辑层（生产/服务），永不作用于 schema 层
+（识别/fold）。后续剪裁 PR 须尊重这条既有解耦，并加结构门禁防止 typed
+payload 漏进 schema 层重新耦合。
 
 ## 6. 承重件（不可剪）
 
