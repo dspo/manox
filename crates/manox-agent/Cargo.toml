@@ -5,11 +5,15 @@ version.workspace = true
 publish.workspace = true
 
 [features]
-default = ["mcp"]
+default = ["mcp", "codemode"]
 # MCP client (~/.manox/mcp.json + project/plugin .mcp.json servers). The gpui app and
 # the cx CLI keep it; lean embedders may opt out — sessions then run without
 # MCP tools (the registry simply never initializes).
 mcp = ["dep:rmcp"]
+# codemode — the ToolsPipe tool surface (mounting + store replay). Passthrough
+# to the harness kernel; gates this crate's manox-tools-pipe use (StoreWrites
+# replay). Lean embedders opt out; the journal schema stays universal.
+codemode = ["manox-harness/codemode", "dep:manox-tools-pipe"]
 # Exposes `thread_store::init_for_test` / `drop_for_test` (and the `TEST_OVERRIDE`
 # slot they mutate) to downstream crates' test suites. Production builds keep
 # these hidden so the global `ThreadStore` path is the only one reachable.
@@ -20,7 +24,7 @@ manox-harness.workspace = true
 # The toolspipe sandbox's protocol types: the store replay folds the same
 # `StoreWrites` rows the harness-side tool journals (one deserializer, no
 # second wire shape).
-manox-tools-pipe.workspace = true
+manox-tools-pipe = { workspace = true, optional = true }
 anyhow.workspace = true
 thiserror.workspace = true
 async-trait = "0.1"

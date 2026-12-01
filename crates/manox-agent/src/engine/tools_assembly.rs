@@ -784,7 +784,7 @@ pub(super) struct ActiveToolMirror {
 impl ActiveToolMirror {
     /// The read face the ToolsPipeTool carries: a fresh read per nested call,
     /// so a suite toggled mid-session governs the very next script.
-    pub(super) fn getter(&self) -> manox_harness::tools::toolspipe::ActiveToolSelection {
+    pub(super) fn getter(&self) -> manox_harness::tools::ActiveToolSelection {
         let names = Arc::clone(&self.names);
         Arc::new(move || names.lock().unwrap_or_else(|e| e.into_inner()).clone())
     }
@@ -822,7 +822,7 @@ pub(super) fn build_tools(
     tool_env: &crate::sandbox::ToolEnv,
     bus: &Arc<crate::steer_bus::AgentBus>,
     toolspipe_store: std::collections::BTreeMap<String, String>,
-    active_tool_set: manox_harness::tools::toolspipe::ActiveToolSelection,
+    active_tool_set: manox_harness::tools::ActiveToolSelection,
 ) -> (
     Vec<Arc<dyn HarnessAgentTool>>,
     Arc<BackgroundManager>,
@@ -1362,36 +1362,41 @@ pub(super) fn build_tools(
     // assembly: the child snapshot (D11) strips the toolspipe surface, and a
     // later embedder registration (refresh_embedder_tools) reaches the top
     // level but not the script's list until the next assembly.
-    let mut toolspipe_siblings = tools.clone();
-    // Declaration-pool priority: the shared 3000-token declaration budget is
-    // first come, first served over this list's order, and bash fan-out is
-    // the dominant toolspipe scenario — hoist Bash ahead of Glob/Ls (which
-    // mount earlier and would otherwise spend the pool first, dropping
-    // Bash's declaration to the discovery hint) without disturbing the
-    // mounted table's order above.
-    if let Some(bash_at) = toolspipe_siblings
-        .iter()
-        .position(|t| t.name() == crate::tools::BASH)
-        && let Some(glob_at) = toolspipe_siblings
-            .iter()
-            .position(|t| matches!(t.name(), crate::tools::GLOB | crate::tools::LS))
-        && bash_at > glob_at
+    #[cfg(not(feature = "codemode"))]
+    let _ = (toolspipe_store, active_tool_set);
+    #[cfg(feature = "codemode")]
     {
-        let bash = toolspipe_siblings.remove(bash_at);
-        // Re-locate the target: the removal shifted every index after it.
-        let glob_at = toolspipe_siblings
+        let mut toolspipe_siblings = tools.clone();
+        // Declaration-pool priority: the shared 3000-token declaration budget is
+        // first come, first served over this list's order, and bash fan-out is
+        // the dominant toolspipe scenario — hoist Bash ahead of Glob/Ls (which
+        // mount earlier and would otherwise spend the pool first, dropping
+        // Bash's declaration to the discovery hint) without disturbing the
+        // mounted table's order above.
+        if let Some(bash_at) = toolspipe_siblings
             .iter()
-            .position(|t| matches!(t.name(), crate::tools::GLOB | crate::tools::LS))
-            .unwrap_or(toolspipe_siblings.len());
-        toolspipe_siblings.insert(glob_at, bash);
+            .position(|t| t.name() == crate::tools::BASH)
+            && let Some(glob_at) = toolspipe_siblings
+                .iter()
+                .position(|t| matches!(t.name(), crate::tools::GLOB | crate::tools::LS))
+            && bash_at > glob_at
+        {
+            let bash = toolspipe_siblings.remove(bash_at);
+            // Re-locate the target: the removal shifted every index after it.
+            let glob_at = toolspipe_siblings
+                .iter()
+                .position(|t| matches!(t.name(), crate::tools::GLOB | crate::tools::LS))
+                .unwrap_or(toolspipe_siblings.len());
+            toolspipe_siblings.insert(glob_at, bash);
+        }
+        tools.push(Arc::new(
+            manox_harness::tools::toolspipe::ToolsPipeTool::new(
+                toolspipe_siblings,
+                toolspipe_store,
+                active_tool_set,
+            ),
+        ));
     }
-    tools.push(Arc::new(
-        manox_harness::tools::toolspipe::ToolsPipeTool::new(
-            toolspipe_siblings,
-            toolspipe_store,
-            active_tool_set,
-        ),
-    ));
     (tools, manager, subagent_observer)
 }
 

@@ -58,7 +58,7 @@ manox-workspace = { path = "crates/manox-workspace" }
 manox-ahp = { path = "crates/manox-ahp" }
 # manox-ahp-runtime —— AHP 宿主的运行时半边（与传输无关的 manox-ahp 分离）。
 manox-ahp-runtime = { path = "crates/manox-ahp-runtime", default-features = false }
-manox-harness = { path = "crates/manox-harness" }
+manox-harness = { path = "crates/manox-harness", default-features = false }
 # manox-tools-pipe —— QuickJS 脚本沙箱与工具桥（零 manox-harness 依赖；消费者
 # 把自己的工具类型适配成它的 ToolsPipeTool trait）。唯一消费者：manox-harness
 # 的 core/tools/toolspipe.rs（ToolsPipeTool 的 AgentTool 薄壳）。

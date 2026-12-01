@@ -1886,6 +1886,7 @@ mod tests {
     /// `Sequential` (its nested calls are invisible to this scheduler), so it
     /// must run strictly between its batch neighbors: the read before it
     /// completes first, the read after it waits for the script.
+    #[cfg(feature = "codemode")]
     #[tokio::test]
     async fn test_toolspipe_batch_is_sequential() {
         let trace: std::sync::Arc<std::sync::Mutex<Vec<String>>> =

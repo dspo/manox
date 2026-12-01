@@ -19,8 +19,10 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+#[cfg(feature = "codemode")]
 use manox_harness::session::Event;
 use manox_harness::session::jsonl::JournalRecord;
+#[cfg(feature = "codemode")]
 use manox_harness::types::AgentMessage;
 
 /// Fold every ToolsPipe tool result row's `details.storeWrites`, in chain
@@ -29,44 +31,52 @@ use manox_harness::types::AgentMessage;
 /// ignored; a corrupt `storeWrites` payload degrades to a warning (the
 /// transcript is data, not code — one bad row must not sink the session).
 pub fn toolspipe_store_from_history(records: &[JournalRecord]) -> BTreeMap<String, String> {
-    let mut store = BTreeMap::new();
-    for record in records {
-        let Event::Message { message, .. } = &record.entry else {
-            continue;
-        };
-        let AgentMessage::ToolResult {
-            tool_name,
-            details: Some(details),
-            is_error: false,
-            ..
-        } = message
-        else {
-            continue;
-        };
-        if tool_name != crate::tools::TOOLS_PIPE {
-            continue;
-        }
-        let Some(writes) = details.get("storeWrites") else {
-            continue;
-        };
-        match serde_json::from_value::<manox_tools_pipe::StoreWrites>(writes.clone()) {
-            Ok(writes) => {
-                for (key, json) in writes.set {
-                    store.insert(key, json);
-                }
-                for key in writes.delete {
-                    store.remove(&key);
-                }
-            }
-            Err(error) => {
-                tracing::warn!(
-                    %error,
-                    "corrupt toolspipe storeWrites in the journal; the row is skipped"
-                );
-            }
-        }
+    #[cfg(not(feature = "codemode"))]
+    {
+        let _ = records;
+        return BTreeMap::new();
     }
-    store
+    #[cfg(feature = "codemode")]
+    {
+        let mut store = BTreeMap::new();
+        for record in records {
+            let Event::Message { message, .. } = &record.entry else {
+                continue;
+            };
+            let AgentMessage::ToolResult {
+                tool_name,
+                details: Some(details),
+                is_error: false,
+                ..
+            } = message
+            else {
+                continue;
+            };
+            if tool_name != crate::tools::TOOLS_PIPE {
+                continue;
+            }
+            let Some(writes) = details.get("storeWrites") else {
+                continue;
+            };
+            match serde_json::from_value::<manox_tools_pipe::StoreWrites>(writes.clone()) {
+                Ok(writes) => {
+                    for (key, json) in writes.set {
+                        store.insert(key, json);
+                    }
+                    for key in writes.delete {
+                        store.remove(&key);
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!(
+                        %error,
+                        "corrupt toolspipe storeWrites in the journal; the row is skipped"
+                    );
+                }
+            }
+        }
+        store
+    }
 }
 
 /// Fold the session journal at `path` into the initial toolspipe store, for
@@ -106,7 +116,7 @@ pub async fn toolspipe_store_from_journal(journal: Option<&Path>) -> BTreeMap<St
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "codemode"))]
 mod tests {
     use super::*;
     use crate::tools::TOOLS_PIPE;
