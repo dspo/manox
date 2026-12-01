@@ -69,6 +69,9 @@ run_leg() {
 }
 
 run_leg "version" ./script/check_release_version.sh
+# Journal-schema universality: the vocabulary is feature-independent and
+# decoupled from domain logic (gate logic, not schema). See docs/lean-embed.md.
+run_leg "schema" ./script/check_journal_schema.sh
 run_leg "fmt" cargo fmt --all -- --check
 # Two library-unit check shapes in one leg — both are cheap incremental
 # cargo checks and only meaningful as a pair ("the lib units compile, at

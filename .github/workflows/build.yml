@@ -30,6 +30,11 @@ jobs:
       - name: Release version single-source
         run: ./script/check_release_version.sh
 
+      # Same check as gates leg "schema": the journal vocabulary is
+      # feature-independent and decoupled from domain logic.
+      - name: Journal schema universality
+        run: ./script/check_journal_schema.sh
+
       - name: Install system dependencies
         run: |
           sudo apt-get update -y
