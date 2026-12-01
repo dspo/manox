@@ -76,7 +76,7 @@ UI chrome 的本地化完全归下游 host（dspo/manox-app）所有，本仓库
 
 ## 提示词系统
 
-非必要不将提示词硬编码到 `.rs` 中，用 `.md` 文本文件维护：主 agent 提示词在 `crates/manox-agent/src/prompt/templates/system/*.tera.md`（Tera 渲染，`prompt/renderer.rs` 是唯一接触 `tera::` 的地方；模板只有英文单语一份，无 locale 子树）、子 agent 定义在 `crates/manox-harness/ext-agents/*.md`（`include_str!`，由 `ext/subagent/spawn.rs` 嵌入）、审批 reviewer 在 `crates/manox-agent/src/approval_agent_prompt.md`（`include_str!`，`approval_review.rs:16`）、标题生成在 `crates/manox-agent/src/title_agent_prompt.md`（`include_str!`，`title.rs:24`）；技能提示词 `skills/<name>/SKILL.md` 运行时从磁盘加载（`crates/manox-agent/src/skill.rs`）。短参数化模板（1-2 句）可留在 `.rs`，多段落散文一律用 `.md`。
+非必要不将提示词硬编码到 `.rs` 中，用 `.md` 文本文件维护：主 agent 提示词由 harness 内核装配（`manox-harness` 的 `captain_prompt_builder` / `system_prompt.rs`，`ext/prompt` 是扩展缝）、会话 wrapper 模板在 `crates/manox-agent/src/prompt/templates/wrapper/*.tera.md`（Tera 渲染，`prompt/renderer.rs` 是唯一接触 `tera::` 的地方；模板只有英文单语一份，无 locale 子树）、子 agent 定义在 `crates/manox-harness/ext-agents/*.md`（`include_str!`，由 `ext/subagent/spawn.rs` 嵌入）、ToolsPipe 工具描述在 `crates/manox-harness/src/core/tools/toolspipe_prompt.md`（`include_str!`）；技能提示词 `skills/<name>/SKILL.md` 运行时从磁盘加载（`crates/manox-agent/src/skill.rs`）。标题生成走 OSC 2 转义（Title 旁路 agent 已在 #1031 退役）；审批无 reviewer 旁路（纯模式门，见 `approval.rs`）。短参数化模板（1-2 句）可留在 `.rs`，多段落散文一律用 `.md`。
 
 ## 运行时配置（`~/.manox/`）与生态根（`~/.claude/`）
 
