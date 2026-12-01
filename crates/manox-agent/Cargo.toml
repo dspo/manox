@@ -5,7 +5,7 @@ version.workspace = true
 publish.workspace = true
 
 [features]
-default = ["mcp", "codemode", "goal"]
+default = ["mcp", "codemode", "goal", "web"]
 # MCP client (~/.manox/mcp.json + project/plugin .mcp.json servers). The gpui app and
 # the cx CLI keep it; lean embedders may opt out — sessions then run without
 # MCP tools (the registry simply never initializes).
@@ -19,6 +19,12 @@ codemode = ["manox-harness/codemode", "dep:manox-tools-pipe"]
 # journal fold stay compiled so ThreadEvent::GoalChanged and the universal
 # journal schema remain available; lean embedders opt out of the logic.
 goal = []
+# web — the outbound-web tool surfaces: the WebExplore browser suite (host
+# round trips via the generic capability seam) and the web_fetch guarded HTTP
+# GET client. The suite-toggle machinery, BrowserSuite types, and the
+# BackendNotice::BrowserRequest variant stay compiled (cheap types; the
+# toggle is inert when the tools are absent). Lean embedders opt out.
+web = []
 # Exposes `thread_store::init_for_test` / `drop_for_test` (and the `TEST_OVERRIDE`
 # slot they mutate) to downstream crates' test suites. Production builds keep
 # these hidden so the global `ThreadStore` path is the only one reachable.

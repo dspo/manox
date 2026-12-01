@@ -58,7 +58,9 @@ pub mod team;
 pub mod tools;
 pub mod toolspipe;
 pub mod version;
+#[cfg(feature = "web")]
 pub mod web_fetch;
+#[cfg(feature = "web")]
 pub mod web_tools;
 
 pub mod thread;

@@ -3,6 +3,7 @@
 
 use super::*;
 
+#[cfg(feature = "web")]
 #[test]
 fn default_active_tool_names_excludes_the_browser_suite() {
     // The default active set keeps every non-browser tool and drops the

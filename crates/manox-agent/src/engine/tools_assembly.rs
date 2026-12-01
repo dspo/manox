@@ -968,6 +968,7 @@ pub(super) fn build_tools(
             owner_thread_id: session_id.to_string(),
         }),
         Arc::new(HostTaskStop),
+        #[cfg(feature = "web")]
         Arc::new(crate::web_fetch::WebFetchTool::new()),
     ];
     // Bash rides the OS confinement (the per-call file-effect profile) instead
@@ -1037,49 +1038,53 @@ pub(super) fn build_tools(
     }
     // Browser tools (main-thread host round trips via the facade): the read
     // axis stays ungated; the write axis rides the same permission gate as
-    // built-ins.
-    tools.push(Arc::new(crate::web_tools::WebExploreReadTextTool::new(
-        notice_tx.clone(),
-    )));
-    tools.push(Arc::new(crate::web_tools::WebExploreReadDomTool::new(
-        notice_tx.clone(),
-    )));
-    tools.push(Arc::new(crate::web_tools::WebExploreScreenshotTool::new(
-        notice_tx.clone(),
-    )));
-    // Host-capability tools (clipboard read / open external): registered
-    // only when a capability provider is present — a headless context with
-    // no host surface exposes neither tool. The clipboard read is a read;
-    // the opener rides the same approval gate as the browser write axis.
-    if let Some(opener) = crate::host_tools::append(&mut tools, notice_tx.clone()) {
-        tools.push(Arc::new(ApprovalGatedTool::new(opener, Arc::clone(gate))));
-    }
-    for tool in [
-        Arc::new(crate::web_tools::WebExploreOpenTool::new(notice_tx.clone()))
-            as Arc<dyn HarnessAgentTool>,
-        Arc::new(crate::web_tools::WebExploreNavigateTool::new(
+    // built-ins. Gated behind `web` — the round trip rides the generic
+    // capability seam, so the notice handler stays compiled either way.
+    #[cfg(feature = "web")]
+    {
+        tools.push(Arc::new(crate::web_tools::WebExploreReadTextTool::new(
             notice_tx.clone(),
-        )),
-        Arc::new(crate::web_tools::WebExploreClickTool::new(
+        )));
+        tools.push(Arc::new(crate::web_tools::WebExploreReadDomTool::new(
             notice_tx.clone(),
-        )),
-        Arc::new(crate::web_tools::WebExploreTypeTool::new(notice_tx.clone())),
-        Arc::new(crate::web_tools::WebExploreScrollTool::new(
+        )));
+        tools.push(Arc::new(crate::web_tools::WebExploreScreenshotTool::new(
             notice_tx.clone(),
-        )),
-        Arc::new(crate::web_tools::WebExploreYieldTool::new(
-            notice_tx.clone(),
-        )),
-        Arc::new(crate::web_tools::WebExploreCloseTool::new(
-            notice_tx.clone(),
-        )),
-    ] {
-        tools.push(Arc::new(
-            ApprovalGatedTool::new(tool, Arc::clone(gate)).with_escalation(
-                Arc::clone(&escalation_approver),
-                Arc::clone(&standing_resolver),
-            ),
-        ));
+        )));
+        // Host-capability tools (clipboard read / open external): registered
+        // only when a capability provider is present — a headless context with
+        // no host surface exposes neither tool. The clipboard read is a read;
+        // the opener rides the same approval gate as the browser write axis.
+        if let Some(opener) = crate::host_tools::append(&mut tools, notice_tx.clone()) {
+            tools.push(Arc::new(ApprovalGatedTool::new(opener, Arc::clone(gate))));
+        }
+        for tool in [
+            Arc::new(crate::web_tools::WebExploreOpenTool::new(notice_tx.clone()))
+                as Arc<dyn HarnessAgentTool>,
+            Arc::new(crate::web_tools::WebExploreNavigateTool::new(
+                notice_tx.clone(),
+            )),
+            Arc::new(crate::web_tools::WebExploreClickTool::new(
+                notice_tx.clone(),
+            )),
+            Arc::new(crate::web_tools::WebExploreTypeTool::new(notice_tx.clone())),
+            Arc::new(crate::web_tools::WebExploreScrollTool::new(
+                notice_tx.clone(),
+            )),
+            Arc::new(crate::web_tools::WebExploreYieldTool::new(
+                notice_tx.clone(),
+            )),
+            Arc::new(crate::web_tools::WebExploreCloseTool::new(
+                notice_tx.clone(),
+            )),
+        ] {
+            tools.push(Arc::new(
+                ApprovalGatedTool::new(tool, Arc::clone(gate)).with_escalation(
+                    Arc::clone(&escalation_approver),
+                    Arc::clone(&standing_resolver),
+                ),
+            ));
+        }
     }
     // MCP servers (mcp.json + project/plugin .mcp.json): each advertised tool rides
     // behind the same permission gate as built-ins (remote calls are mutating
