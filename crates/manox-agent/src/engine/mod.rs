@@ -1243,6 +1243,7 @@ async fn run_actor(
         match builder.open(session_path).await {
             Ok(mut s) => {
                 attach_orchestrators(&mut s, &background);
+                #[cfg(feature = "plugins")]
                 attach_plugin_hooks(&mut s, &tool_cwd);
                 attach_prefix_gate(&mut s, &notice_tx, &thread_id);
                 adopt_session_model(&mut s, &mut harness_model, &state).await;
@@ -1295,6 +1296,7 @@ async fn run_actor(
             match builder.with_session_id(thread_id.clone()).build().await {
                 Ok(mut s) => {
                     attach_orchestrators(&mut s, &background);
+                    #[cfg(feature = "plugins")]
                     attach_plugin_hooks(&mut s, &cwd);
                     attach_prefix_gate(&mut s, &notice_tx, &thread_id);
                     // A fresh session is pinned to the facade thread's id.
@@ -1661,6 +1663,7 @@ async fn run_actor(
                 // Plugin lifecycle: `SessionStart` fires once per session,
                 // before the first user turn (fail-open, detached).
                 if !state.session_start_fired.swap(true, Ordering::SeqCst) {
+                    #[cfg(feature = "plugins")]
                     crate::plugin_hooks::fire(
                         crate::plugin_hooks::HookEvent::SessionStart,
                         cwd.to_str(),

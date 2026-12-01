@@ -187,7 +187,7 @@ pub fn list_plugin_declared_servers() -> Vec<PluginMcpServerRecord> {
     }
 
     let mut out = Vec::new();
-    for plugin in crate::plugin::PluginManager::installed() {
+    for plugin in crate::plugin_surface::installed() {
         let path = plugin.root.join(".mcp.json");
         let raw = match std::fs::read_to_string(&path) {
             Ok(raw) => raw,

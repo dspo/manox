@@ -23,7 +23,6 @@ use anyhow::{Context as _, Result};
 use serde::Deserialize;
 
 use crate::paths;
-use crate::plugin::PluginManager;
 
 #[derive(Debug, Clone, Deserialize)]
 struct CommandMeta {
@@ -103,7 +102,7 @@ impl CommandRegistry {
         if let Ok(dir) = paths::commands_dir() {
             scan_commands_dir(&dir, None, &mut commands);
         }
-        for plugin in PluginManager::installed() {
+        for plugin in crate::plugin_surface::installed() {
             let dir = plugin.root.join("commands");
             if !dir.exists() {
                 continue;

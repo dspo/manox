@@ -24,7 +24,6 @@ use anyhow::{Context as _, Result};
 use serde::Deserialize;
 
 use crate::paths;
-use crate::plugin::PluginManager;
 
 #[derive(Debug, Clone, Deserialize)]
 struct SkillMeta {
@@ -125,7 +124,7 @@ impl SkillRegistry {
         // (`name@marketplace:skill`) + a bare-name root SKILL.md — the key,
         // not the bare name, keeps same-name installs from two marketplaces
         // from shadowing each other (#851).
-        for plugin in PluginManager::installed() {
+        for plugin in crate::plugin_surface::installed() {
             let root = plugin.root.join("skills");
             if root.exists() {
                 scan_skills_root(&root, Some(&plugin.key), &mut skills);

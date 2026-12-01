@@ -482,6 +482,7 @@ pub(super) fn instruction_resources(
 
 /// Register the plugin-lifecycle hook bridges (PreToolUse / PostToolUse
 /// fire-and-forget shell-outs). Notification-only; never blocks a call.
+#[cfg(feature = "plugins")]
 pub(super) fn attach_plugin_hooks(session: &mut AgentSession, cwd: &Path) {
     session.on(
         manox_harness::harness::HookPoint::ToolCall,
@@ -580,6 +581,7 @@ pub(super) async fn rebuild_session(
             // same plugin lifecycle hooks as fresh builds, or the swapped
             // session's PreToolUse/PostToolUse fire-and-forget shell-outs
             // never attach (write confinement is now in ApprovalGatedTool).
+            #[cfg(feature = "plugins")]
             attach_plugin_hooks(&mut s, &cwd);
             attach_prefix_gate(&mut s, notice_tx, thread_id);
             adopt_session_model(&mut s, harness_model, state).await;

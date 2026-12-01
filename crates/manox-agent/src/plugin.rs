@@ -204,16 +204,10 @@ impl<'de> Deserialize<'de> for MarketplacePluginSource {
 
 /// A plugin root that loaders should scan: the installed plugin's directory
 /// plus the marketplace slug it was installed from (for namespacing and
-/// `plugin:` qualified lookups).
-#[derive(Debug, Clone)]
-pub struct InstalledPlugin {
-    pub name: String,
-    pub root: PathBuf,
-    pub marketplace: String,
-    /// The full registry key (`name@marketplace`) this install was read
-    /// from — the identity `enabledPlugins` toggles are keyed by.
-    pub key: String,
-}
+/// `plugin:` qualified lookups). The struct lives in the always-compiled
+/// [`crate::plugin_surface`] seam; re-exported here for the registry's
+/// callers.
+pub use crate::plugin_surface::InstalledPlugin;
 
 #[derive(Debug, Clone)]
 pub struct MarketplaceRecord {

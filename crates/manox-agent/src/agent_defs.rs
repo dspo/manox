@@ -99,7 +99,7 @@ pub fn register_user_and_plugin(registry: &mut AgentRegistry, project_cwd: Optio
         registry,
         user_agents_dir().ok().as_deref(),
         project_cwd,
-        &crate::plugin::PluginManager::installed(),
+        &crate::plugin_surface::installed(),
     );
 }
 
@@ -110,7 +110,7 @@ fn register_from_dirs(
     registry: &mut AgentRegistry,
     user_dir: Option<&Path>,
     project_cwd: Option<&Path>,
-    plugins: &[crate::plugin::InstalledPlugin],
+    plugins: &[crate::plugin_surface::InstalledPlugin],
 ) {
     if let Some(dir) = user_dir {
         for (label, mut def) in load_dir(dir) {
@@ -203,7 +203,7 @@ mod tests {
             &mut registry,
             None,
             None,
-            &[crate::plugin::InstalledPlugin {
+            &[crate::plugin_surface::InstalledPlugin {
                 name: "gitwork".to_string(),
                 root: plugin_root.path().to_path_buf(),
                 marketplace: "test".to_string(),
@@ -232,7 +232,7 @@ mod tests {
             &mut registry,
             None,
             None,
-            &[crate::plugin::InstalledPlugin {
+            &[crate::plugin_surface::InstalledPlugin {
                 name: "pr-review-toolkit".to_string(),
                 root: plugin_root.path().to_path_buf(),
                 marketplace: "claude-plugins-official".to_string(),
@@ -260,13 +260,13 @@ mod tests {
             write(&agents, "reviewer.md", VALID_DEF);
         }
         let plugins = [
-            crate::plugin::InstalledPlugin {
+            crate::plugin_surface::InstalledPlugin {
                 name: "gitwork".to_string(),
                 root: root_a.path().to_path_buf(),
                 marketplace: "one".to_string(),
                 key: "gitwork@one".to_string(),
             },
-            crate::plugin::InstalledPlugin {
+            crate::plugin_surface::InstalledPlugin {
                 name: "gitwork".to_string(),
                 root: root_b.path().to_path_buf(),
                 marketplace: "two".to_string(),

@@ -5,7 +5,7 @@ version.workspace = true
 publish.workspace = true
 
 [features]
-default = ["mcp", "codemode", "goal", "web"]
+default = ["mcp", "codemode", "goal", "web", "plugins"]
 # MCP client (~/.manox/mcp.json + project/plugin .mcp.json servers). The gpui app and
 # the cx CLI keep it; lean embedders may opt out — sessions then run without
 # MCP tools (the registry simply never initializes).
@@ -25,6 +25,12 @@ goal = []
 # BackendNotice::BrowserRequest variant stay compiled (cheap types; the
 # toggle is inert when the tools are absent). Lean embedders opt out.
 web = []
+# plugins — the Claude Code marketplace/plugin ecosystem (registry scanning,
+# marketplace management, lifecycle hooks). Other domains consume the
+# always-compiled plugin_surface seam (InstalledPlugin + installed(), empty
+# when off) so their code is unchanged; lean embedders opt out to drop the
+# whole registry machinery. Pure Rust (marketplaces shell out to git).
+plugins = []
 # Exposes `thread_store::init_for_test` / `drop_for_test` (and the `TEST_OVERRIDE`
 # slot they mutate) to downstream crates' test suites. Production builds keep
 # these hidden so the global `ThreadStore` path is the only one reachable.
