@@ -531,6 +531,7 @@ pub(super) async fn finish_held_settle(
 /// continuation on any cancellation or run error (the goal keeps
 /// its durable phase until a human resume re-arms it), and admit the goal
 /// round that just ran when one was in flight.
+#[cfg(feature = "goal")]
 pub(super) async fn goal_housekeeping(
     result: &anyhow::Result<Vec<AgentMessage>>,
     abort_requested: bool,
@@ -562,6 +563,7 @@ pub(super) async fn goal_housekeeping(
 /// interrupts. The gate is consulted before every run, so a round is never
 /// started on empty queues.
 #[allow(clippy::too_many_arguments)] // actor plumbing: each input is distinct session state
+#[cfg(feature = "goal")]
 pub(super) async fn chain_goal_rounds(
     session: &mut AgentSession,
     handle: &manox_harness::harness::HarnessHandle,
@@ -620,6 +622,7 @@ pub(super) async fn chain_goal_rounds(
         if *shutdown_after_run {
             return;
         }
+        #[cfg(feature = "goal")]
         goal_housekeeping(
             &settlement.result,
             settlement.abort_requested,
@@ -702,6 +705,7 @@ pub(super) async fn resume_steering_queue(
         if *shutdown_after_run {
             return;
         }
+        #[cfg(feature = "goal")]
         goal_housekeeping(
             &settlement.result,
             settlement.abort_requested,
@@ -723,6 +727,7 @@ pub(super) async fn resume_steering_queue(
         if settlement.held {
             return;
         }
+        #[cfg(feature = "goal")]
         chain_goal_rounds(
             session,
             &handle,

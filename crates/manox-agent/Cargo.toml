@@ -5,7 +5,7 @@ version.workspace = true
 publish.workspace = true
 
 [features]
-default = ["mcp", "codemode"]
+default = ["mcp", "codemode", "goal"]
 # MCP client (~/.manox/mcp.json + project/plugin .mcp.json servers). The gpui app and
 # the cx CLI keep it; lean embedders may opt out — sessions then run without
 # MCP tools (the registry simply never initializes).
@@ -14,6 +14,11 @@ mcp = ["dep:rmcp"]
 # to the harness kernel; gates this crate's manox-tools-pipe use (StoreWrites
 # replay). Lean embedders opt out; the journal schema stays universal.
 codemode = ["manox-harness/codemode", "dep:manox-tools-pipe"]
+# goal — the persistent-autonomy domain's logic (GoalBridge impl, goal tools,
+# driver rounds) behind the GoalCapability seam (goal.rs). The goal types +
+# journal fold stay compiled so ThreadEvent::GoalChanged and the universal
+# journal schema remain available; lean embedders opt out of the logic.
+goal = []
 # Exposes `thread_store::init_for_test` / `drop_for_test` (and the `TEST_OVERRIDE`
 # slot they mutate) to downstream crates' test suites. Production builds keep
 # these hidden so the global `ThreadStore` path is the only one reachable.

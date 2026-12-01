@@ -15,7 +15,9 @@ pub mod embedder_tools;
 pub mod file_lock;
 pub mod frontmatter;
 pub mod goal;
+#[cfg(feature = "goal")]
 pub mod goal_driver;
+#[cfg(feature = "goal")]
 pub mod goal_tools;
 pub mod granted_roots;
 pub mod host;

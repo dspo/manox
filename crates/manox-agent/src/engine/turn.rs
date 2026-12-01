@@ -351,6 +351,7 @@ pub(super) enum TurnInput {
 /// housekeeping, the derived outcome for the chaining decisions, and whether
 /// the close was parked on an ask.
 pub(super) struct TurnSettlement {
+    #[cfg_attr(not(feature = "goal"), allow(dead_code))]
     pub(super) result: anyhow::Result<Vec<AgentMessage>>,
     pub(super) outcome: RunOutcome,
     pub(super) abort_requested: bool,

@@ -817,7 +817,7 @@ pub(super) fn build_tools(
     gate: &Arc<ApprovalGate>,
     question_gate: &Arc<crate::questions::UserQuestionGate>,
     notice_tx: &mpsc::UnboundedSender<BackendNotice>,
-    goal_bridge: Option<&Arc<crate::goal_tools::GoalBridge>>,
+    goal_bridge: Option<&Arc<dyn crate::goal::GoalCapability>>,
     granted_roots: &crate::granted_roots::GrantedRoots,
     tool_env: &crate::sandbox::ToolEnv,
     bus: &Arc<crate::steer_bus::AgentBus>,
@@ -1021,6 +1021,9 @@ pub(super) fn build_tools(
     // Goal tools ride ungated like AskUserQuestion — they persist the durable
     // goal contract, not filesystem side effects. Absent when the db is
     // unavailable.
+    #[cfg(not(feature = "goal"))]
+    let _ = goal_bridge;
+    #[cfg(feature = "goal")]
     if let Some(bridge) = goal_bridge {
         tools.push(Arc::new(crate::goal_tools::GetGoalTool::new(Arc::clone(
             bridge,

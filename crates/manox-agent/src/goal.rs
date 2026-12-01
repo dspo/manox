@@ -16,6 +16,9 @@
 
 use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
+use tokio::sync::mpsc;
+
+use crate::thread_engine::BackendNotice;
 
 /// Maximum number of Unicode scalar values accepted for a Goal objective.
 pub const MAX_OBJECTIVE_CHARS: usize = 4_000;
@@ -527,6 +530,97 @@ fn is_kebab_code(code: &str) -> bool {
 /// Goal-budget tokens exclude provider cache reads by definition.
 pub fn budget_tokens(usage: crate::language_model::TokenUsage) -> u64 {
     usage.input_tokens + usage.cache_creation_input_tokens + usage.output_tokens
+}
+
+/// Identity of the one reserved (queued) continuation round.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GoalRoundIdentity {
+    pub goal_id: String,
+    pub revision: u64,
+    pub round: u64,
+}
+
+/// The goal capability seam: the engine, thread facade, tools, and round
+/// driver interact with the goal domain through this trait, so the concrete
+/// bridge and the tools/driver logic can be feature-gated off for lean embeds
+/// while the goal types and the journal schema stay universal. The `goal`
+/// feature provides the impl (`GoalBridge`); without it the handle is `None`
+/// and goal features degrade off. Lives here (not in the gated `goal_tools`)
+/// because it is the stable type the host signatures carry.
+#[cfg_attr(not(feature = "goal"), allow(dead_code))]
+pub trait GoalCapability: Send + Sync {
+    fn seed_from_journal(&self, goal: Option<serde_json::Value>);
+    fn set_sender(&self, tx: mpsc::UnboundedSender<BackendNotice>);
+    fn snapshot(&self) -> Option<ThreadGoal>;
+    fn snapshot_json(&self) -> String;
+    fn emit(&self, goal: Option<ThreadGoal>);
+    fn armed(&self) -> bool;
+    fn disarm(&self);
+    fn mark_goal_round_active(&self, active: bool);
+    fn goal_round_active(&self) -> bool;
+    fn create_goal(
+        &self,
+        objective: String,
+        token_budget: Option<u64>,
+        max_rounds: Option<u64>,
+        actor: GoalActor,
+    ) -> Result<ThreadGoal>;
+    fn edit_goal(
+        &self,
+        objective: String,
+        token_budget: Option<u64>,
+        max_rounds: Option<u64>,
+        actor: GoalActor,
+    ) -> Result<ThreadGoal>;
+    fn replace_goal(
+        &self,
+        objective: String,
+        token_budget: Option<u64>,
+        max_rounds: Option<u64>,
+        actor: GoalActor,
+    ) -> Result<ThreadGoal>;
+    fn set_goal_status(
+        &self,
+        status: GoalStatus,
+        reason: Option<GoalBlockReason>,
+        actor: GoalActor,
+    ) -> Result<ThreadGoal>;
+    fn clear_goal(&self, actor: GoalActor) -> Result<()>;
+    fn set_status(
+        &self,
+        status: GoalStatus,
+        reason: Option<GoalBlockReason>,
+        actor: GoalActor,
+    ) -> Result<ThreadGoal>;
+    fn model_update(&self, status: GoalStatus, reason: Option<String>) -> Result<String>;
+    fn create(
+        &self,
+        objective: String,
+        token_budget: Option<u64>,
+        max_rounds: Option<u64>,
+        actor: GoalActor,
+    ) -> Result<ThreadGoal>;
+    fn edit(
+        &self,
+        objective: String,
+        token_budget: Option<u64>,
+        max_rounds: Option<u64>,
+        actor: GoalActor,
+    ) -> Result<ThreadGoal>;
+    fn replace(
+        &self,
+        objective: String,
+        token_budget: Option<u64>,
+        max_rounds: Option<u64>,
+        actor: GoalActor,
+    ) -> Result<ThreadGoal>;
+    fn account_round(
+        &self,
+        round: u64,
+        revision: u64,
+        goal_id: String,
+        tokens_delta: u64,
+    ) -> Result<ThreadGoal>;
 }
 
 #[cfg(test)]
