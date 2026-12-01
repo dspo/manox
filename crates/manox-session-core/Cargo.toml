@@ -69,7 +69,7 @@ futures.workspace = true
 tracing-subscriber.workspace = true
 
 [features]
-default = ["mcp", "ws-gateway"]
+default = ["mcp", "ws-gateway", "codemode"]
 # The `cx web` loopback WS gateway (axum). The in-process hosts (gpui, napi,
 # the Qt embed) never serve HTTP; opting out drops the axum/hyper server
 # stack. `manox-ahp-runtime/ws-gateway` rides along so the runtime's `router()`
@@ -83,6 +83,9 @@ ws-gateway = ["dep:axum", "manox-ahp/axum-ws", "manox-ahp-runtime/ws-gateway"]
 # request. Opting out turns the requests into refusals and keeps rmcp out of
 # lean builds entirely.
 mcp = ["manox-agent/mcp", "manox-ahp-runtime/mcp"]
+# codemode — passthrough to the agent/harness ToolsPipe surface. Lean embedders
+# opt out; the journal schema stays universal.
+codemode = ["manox-agent/codemode"]
 
 [lints]
 workspace = true

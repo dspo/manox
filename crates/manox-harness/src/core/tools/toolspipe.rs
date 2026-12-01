@@ -32,11 +32,7 @@ use crate::types::ContentBlock;
 /// TypeScript declarations) is appended at construction.
 const PROMPT: &str = include_str!("toolspipe_prompt.md");
 
-/// A synchronous read of the session's authoritative active-tool selection,
-/// evaluated per nested call. `Some(names)` is the allowlist in force; `None`
-/// means the session never narrowed and the full mounted set plays. Erased so
-/// this harness-core module stays decoupled from the host session type.
-pub type ActiveToolSelection = Arc<dyn Fn() -> Option<Vec<String>> + Send + Sync>;
+use super::ActiveToolSelection;
 
 /// One sibling adapted to the bridge's tool trait. The adapter holds the
 /// per-execution call environment (parent call id + owned context) in a

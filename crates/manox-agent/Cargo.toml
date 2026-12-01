@@ -5,11 +5,32 @@ version.workspace = true
 publish.workspace = true
 
 [features]
-default = ["mcp"]
+default = ["mcp", "codemode", "goal", "web", "plugins"]
 # MCP client (~/.manox/mcp.json + project/plugin .mcp.json servers). The gpui app and
 # the cx CLI keep it; lean embedders may opt out — sessions then run without
 # MCP tools (the registry simply never initializes).
 mcp = ["dep:rmcp"]
+# codemode — the ToolsPipe tool surface (mounting + store replay). Passthrough
+# to the harness kernel; gates this crate's manox-tools-pipe use (StoreWrites
+# replay). Lean embedders opt out; the journal schema stays universal.
+codemode = ["manox-harness/codemode", "dep:manox-tools-pipe"]
+# goal — the persistent-autonomy domain's logic (GoalBridge impl, goal tools,
+# driver rounds) behind the GoalCapability seam (goal.rs). The goal types +
+# journal fold stay compiled so ThreadEvent::GoalChanged and the universal
+# journal schema remain available; lean embedders opt out of the logic.
+goal = []
+# web — the outbound-web tool surfaces: the WebExplore browser suite (host
+# round trips via the generic capability seam) and the web_fetch guarded HTTP
+# GET client. The suite-toggle machinery, BrowserSuite types, and the
+# BackendNotice::BrowserRequest variant stay compiled (cheap types; the
+# toggle is inert when the tools are absent). Lean embedders opt out.
+web = []
+# plugins — the Claude Code marketplace/plugin ecosystem (registry scanning,
+# marketplace management, lifecycle hooks). Other domains consume the
+# always-compiled plugin_surface seam (InstalledPlugin + installed(), empty
+# when off) so their code is unchanged; lean embedders opt out to drop the
+# whole registry machinery. Pure Rust (marketplaces shell out to git).
+plugins = []
 # Exposes `thread_store::init_for_test` / `drop_for_test` (and the `TEST_OVERRIDE`
 # slot they mutate) to downstream crates' test suites. Production builds keep
 # these hidden so the global `ThreadStore` path is the only one reachable.
@@ -20,7 +41,7 @@ manox-harness.workspace = true
 # The toolspipe sandbox's protocol types: the store replay folds the same
 # `StoreWrites` rows the harness-side tool journals (one deserializer, no
 # second wire shape).
-manox-tools-pipe.workspace = true
+manox-tools-pipe = { workspace = true, optional = true }
 anyhow.workspace = true
 thiserror.workspace = true
 async-trait = "0.1"

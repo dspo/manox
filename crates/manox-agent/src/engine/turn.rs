@@ -70,7 +70,7 @@ impl TurnCommit {
         session: &AgentSession,
         state: &Arc<EngineState>,
         notice_tx: &mpsc::UnboundedSender<BackendNotice>,
-        cwd: &Path,
+        #[cfg_attr(not(feature = "plugins"), allow(unused_variables))] cwd: &Path,
     ) -> Self {
         Self {
             appender: session.journal_appender(),
@@ -241,7 +241,7 @@ pub(super) async fn land_turn_finish(
     appender: &Arc<JournalAppender>,
     state: &Arc<EngineState>,
     notice_tx: &mpsc::UnboundedSender<BackendNotice>,
-    cwd: &Path,
+    #[cfg_attr(not(feature = "plugins"), allow(unused_variables))] cwd: &Path,
     cancelled: bool,
     failed: bool,
     reason: Option<&str>,
@@ -284,6 +284,7 @@ pub(super) async fn land_turn_finish(
     // Plugin lifecycle: `Stop` fires on every settled turn (fail-open,
     // detached) — after the `Settled` notice so observers see the turn's
     // final state first.
+    #[cfg(feature = "plugins")]
     crate::plugin_hooks::fire(
         crate::plugin_hooks::HookEvent::Stop,
         cwd.to_str(),
@@ -351,6 +352,7 @@ pub(super) enum TurnInput {
 /// housekeeping, the derived outcome for the chaining decisions, and whether
 /// the close was parked on an ask.
 pub(super) struct TurnSettlement {
+    #[cfg_attr(not(feature = "goal"), allow(dead_code))]
     pub(super) result: anyhow::Result<Vec<AgentMessage>>,
     pub(super) outcome: RunOutcome,
     pub(super) abort_requested: bool,

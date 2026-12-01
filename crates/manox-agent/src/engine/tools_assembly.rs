@@ -784,7 +784,7 @@ pub(super) struct ActiveToolMirror {
 impl ActiveToolMirror {
     /// The read face the ToolsPipeTool carries: a fresh read per nested call,
     /// so a suite toggled mid-session governs the very next script.
-    pub(super) fn getter(&self) -> manox_harness::tools::toolspipe::ActiveToolSelection {
+    pub(super) fn getter(&self) -> manox_harness::tools::ActiveToolSelection {
         let names = Arc::clone(&self.names);
         Arc::new(move || names.lock().unwrap_or_else(|e| e.into_inner()).clone())
     }
@@ -817,12 +817,12 @@ pub(super) fn build_tools(
     gate: &Arc<ApprovalGate>,
     question_gate: &Arc<crate::questions::UserQuestionGate>,
     notice_tx: &mpsc::UnboundedSender<BackendNotice>,
-    goal_bridge: Option<&Arc<crate::goal_tools::GoalBridge>>,
+    goal_bridge: Option<&Arc<dyn crate::goal::GoalCapability>>,
     granted_roots: &crate::granted_roots::GrantedRoots,
     tool_env: &crate::sandbox::ToolEnv,
     bus: &Arc<crate::steer_bus::AgentBus>,
     toolspipe_store: std::collections::BTreeMap<String, String>,
-    active_tool_set: manox_harness::tools::toolspipe::ActiveToolSelection,
+    active_tool_set: manox_harness::tools::ActiveToolSelection,
 ) -> (
     Vec<Arc<dyn HarnessAgentTool>>,
     Arc<BackgroundManager>,
@@ -968,6 +968,7 @@ pub(super) fn build_tools(
             owner_thread_id: session_id.to_string(),
         }),
         Arc::new(HostTaskStop),
+        #[cfg(feature = "web")]
         Arc::new(crate::web_fetch::WebFetchTool::new()),
     ];
     // Bash rides the OS confinement (the per-call file-effect profile) instead
@@ -1021,6 +1022,9 @@ pub(super) fn build_tools(
     // Goal tools ride ungated like AskUserQuestion — they persist the durable
     // goal contract, not filesystem side effects. Absent when the db is
     // unavailable.
+    #[cfg(not(feature = "goal"))]
+    let _ = goal_bridge;
+    #[cfg(feature = "goal")]
     if let Some(bridge) = goal_bridge {
         tools.push(Arc::new(crate::goal_tools::GetGoalTool::new(Arc::clone(
             bridge,
@@ -1034,49 +1038,54 @@ pub(super) fn build_tools(
     }
     // Browser tools (main-thread host round trips via the facade): the read
     // axis stays ungated; the write axis rides the same permission gate as
-    // built-ins.
-    tools.push(Arc::new(crate::web_tools::WebExploreReadTextTool::new(
-        notice_tx.clone(),
-    )));
-    tools.push(Arc::new(crate::web_tools::WebExploreReadDomTool::new(
-        notice_tx.clone(),
-    )));
-    tools.push(Arc::new(crate::web_tools::WebExploreScreenshotTool::new(
-        notice_tx.clone(),
-    )));
+    // built-ins. Gated behind `web` — the round trip rides the generic
+    // capability seam, so the notice handler stays compiled either way.
+    #[cfg(feature = "web")]
+    {
+        tools.push(Arc::new(crate::web_tools::WebExploreReadTextTool::new(
+            notice_tx.clone(),
+        )));
+        tools.push(Arc::new(crate::web_tools::WebExploreReadDomTool::new(
+            notice_tx.clone(),
+        )));
+        tools.push(Arc::new(crate::web_tools::WebExploreScreenshotTool::new(
+            notice_tx.clone(),
+        )));
+        for tool in [
+            Arc::new(crate::web_tools::WebExploreOpenTool::new(notice_tx.clone()))
+                as Arc<dyn HarnessAgentTool>,
+            Arc::new(crate::web_tools::WebExploreNavigateTool::new(
+                notice_tx.clone(),
+            )),
+            Arc::new(crate::web_tools::WebExploreClickTool::new(
+                notice_tx.clone(),
+            )),
+            Arc::new(crate::web_tools::WebExploreTypeTool::new(notice_tx.clone())),
+            Arc::new(crate::web_tools::WebExploreScrollTool::new(
+                notice_tx.clone(),
+            )),
+            Arc::new(crate::web_tools::WebExploreYieldTool::new(
+                notice_tx.clone(),
+            )),
+            Arc::new(crate::web_tools::WebExploreCloseTool::new(
+                notice_tx.clone(),
+            )),
+        ] {
+            tools.push(Arc::new(
+                ApprovalGatedTool::new(tool, Arc::clone(gate)).with_escalation(
+                    Arc::clone(&escalation_approver),
+                    Arc::clone(&standing_resolver),
+                ),
+            ));
+        }
+    }
     // Host-capability tools (clipboard read / open external): registered
     // only when a capability provider is present — a headless context with
     // no host surface exposes neither tool. The clipboard read is a read;
     // the opener rides the same approval gate as the browser write axis.
+    // NOT gated by `web` — this is a host capability, not a WebExplore tool.
     if let Some(opener) = crate::host_tools::append(&mut tools, notice_tx.clone()) {
         tools.push(Arc::new(ApprovalGatedTool::new(opener, Arc::clone(gate))));
-    }
-    for tool in [
-        Arc::new(crate::web_tools::WebExploreOpenTool::new(notice_tx.clone()))
-            as Arc<dyn HarnessAgentTool>,
-        Arc::new(crate::web_tools::WebExploreNavigateTool::new(
-            notice_tx.clone(),
-        )),
-        Arc::new(crate::web_tools::WebExploreClickTool::new(
-            notice_tx.clone(),
-        )),
-        Arc::new(crate::web_tools::WebExploreTypeTool::new(notice_tx.clone())),
-        Arc::new(crate::web_tools::WebExploreScrollTool::new(
-            notice_tx.clone(),
-        )),
-        Arc::new(crate::web_tools::WebExploreYieldTool::new(
-            notice_tx.clone(),
-        )),
-        Arc::new(crate::web_tools::WebExploreCloseTool::new(
-            notice_tx.clone(),
-        )),
-    ] {
-        tools.push(Arc::new(
-            ApprovalGatedTool::new(tool, Arc::clone(gate)).with_escalation(
-                Arc::clone(&escalation_approver),
-                Arc::clone(&standing_resolver),
-            ),
-        ));
     }
     // MCP servers (mcp.json + project/plugin .mcp.json): each advertised tool rides
     // behind the same permission gate as built-ins (remote calls are mutating
@@ -1362,36 +1371,41 @@ pub(super) fn build_tools(
     // assembly: the child snapshot (D11) strips the toolspipe surface, and a
     // later embedder registration (refresh_embedder_tools) reaches the top
     // level but not the script's list until the next assembly.
-    let mut toolspipe_siblings = tools.clone();
-    // Declaration-pool priority: the shared 3000-token declaration budget is
-    // first come, first served over this list's order, and bash fan-out is
-    // the dominant toolspipe scenario — hoist Bash ahead of Glob/Ls (which
-    // mount earlier and would otherwise spend the pool first, dropping
-    // Bash's declaration to the discovery hint) without disturbing the
-    // mounted table's order above.
-    if let Some(bash_at) = toolspipe_siblings
-        .iter()
-        .position(|t| t.name() == crate::tools::BASH)
-        && let Some(glob_at) = toolspipe_siblings
-            .iter()
-            .position(|t| matches!(t.name(), crate::tools::GLOB | crate::tools::LS))
-        && bash_at > glob_at
+    #[cfg(not(feature = "codemode"))]
+    let _ = (toolspipe_store, active_tool_set);
+    #[cfg(feature = "codemode")]
     {
-        let bash = toolspipe_siblings.remove(bash_at);
-        // Re-locate the target: the removal shifted every index after it.
-        let glob_at = toolspipe_siblings
+        let mut toolspipe_siblings = tools.clone();
+        // Declaration-pool priority: the shared 3000-token declaration budget is
+        // first come, first served over this list's order, and bash fan-out is
+        // the dominant toolspipe scenario — hoist Bash ahead of Glob/Ls (which
+        // mount earlier and would otherwise spend the pool first, dropping
+        // Bash's declaration to the discovery hint) without disturbing the
+        // mounted table's order above.
+        if let Some(bash_at) = toolspipe_siblings
             .iter()
-            .position(|t| matches!(t.name(), crate::tools::GLOB | crate::tools::LS))
-            .unwrap_or(toolspipe_siblings.len());
-        toolspipe_siblings.insert(glob_at, bash);
+            .position(|t| t.name() == crate::tools::BASH)
+            && let Some(glob_at) = toolspipe_siblings
+                .iter()
+                .position(|t| matches!(t.name(), crate::tools::GLOB | crate::tools::LS))
+            && bash_at > glob_at
+        {
+            let bash = toolspipe_siblings.remove(bash_at);
+            // Re-locate the target: the removal shifted every index after it.
+            let glob_at = toolspipe_siblings
+                .iter()
+                .position(|t| matches!(t.name(), crate::tools::GLOB | crate::tools::LS))
+                .unwrap_or(toolspipe_siblings.len());
+            toolspipe_siblings.insert(glob_at, bash);
+        }
+        tools.push(Arc::new(
+            manox_harness::tools::toolspipe::ToolsPipeTool::new(
+                toolspipe_siblings,
+                toolspipe_store,
+                active_tool_set,
+            ),
+        ));
     }
-    tools.push(Arc::new(
-        manox_harness::tools::toolspipe::ToolsPipeTool::new(
-            toolspipe_siblings,
-            toolspipe_store,
-            active_tool_set,
-        ),
-    ));
     (tools, manager, subagent_observer)
 }
 

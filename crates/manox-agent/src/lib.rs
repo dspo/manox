@@ -15,7 +15,9 @@ pub mod embedder_tools;
 pub mod file_lock;
 pub mod frontmatter;
 pub mod goal;
+#[cfg(feature = "goal")]
 pub mod goal_driver;
+#[cfg(feature = "goal")]
 pub mod goal_tools;
 pub mod granted_roots;
 pub mod host;
@@ -31,8 +33,11 @@ pub mod path_policy;
 pub mod paths;
 pub mod permission;
 pub mod plan;
+#[cfg(feature = "plugins")]
 pub mod plugin;
+#[cfg(feature = "plugins")]
 pub mod plugin_hooks;
+pub mod plugin_surface;
 /// Prefix-cache stability gate: read-only observation of the provider
 /// request payloads of a thread run (no payload mutation).
 pub mod prefix_gate;
@@ -56,7 +61,9 @@ pub mod team;
 pub mod tools;
 pub mod toolspipe;
 pub mod version;
+#[cfg(feature = "web")]
 pub mod web_fetch;
+#[cfg(feature = "web")]
 pub mod web_tools;
 
 pub mod thread;
@@ -105,6 +112,7 @@ pub fn init() {
     // Plugin lifecycle hooks (hooks/hooks.json) — loaded once; fired from
     // the engine (SessionStart/Stop/PreToolUse/PostToolUse) and the thread
     // store (SessionEnd on archive).
+    #[cfg(feature = "plugins")]
     plugin_hooks::init();
     // Always initialize the global ThreadStore. In test-support builds the
     // real db is also opened, but `global()` checks `TEST_OVERRIDE` first —

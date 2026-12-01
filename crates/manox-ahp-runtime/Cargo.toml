@@ -29,7 +29,7 @@ axum = { workspace = true, optional = true }
 libc.workspace = true
 
 [features]
-default = ["terminal", "mcp"]
+default = ["terminal", "mcp", "codemode"]
 # The AHP terminal channel's refusal face: the feature compiles the channel
 # plumbing, no PTY lives in this host, and `SessionRuntime`'s terminal methods
 # answer the unavailability.
@@ -40,6 +40,9 @@ terminal = []
 # embedders opt out; sessions then carry no customizations and the start/stop
 # actions are refused.
 mcp = ["manox-agent/mcp", "dep:rmcp"]
+# codemode — passthrough to the agent/harness ToolsPipe surface. Lean embedders
+# opt out; the journal schema stays universal.
+codemode = ["manox-agent/codemode"]
 # The loopback gateway's `/ahp` route. Off by default so a headless embedder
 # does not link the HTTP stack it never serves.
 ws-gateway = ["dep:axum", "manox-ahp/axum-ws"]

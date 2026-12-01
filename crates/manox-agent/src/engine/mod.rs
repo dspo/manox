@@ -375,15 +375,17 @@ struct EngineState {
     /// Shared goal state with the thread facade; the goal tools read/write
     /// through it, `GoalChanged` rides the notice channel. `None` when the
     /// threads db is unavailable (goal features degrade off).
-    goal_bridge: Option<Arc<crate::goal_tools::GoalBridge>>,
+    goal_bridge: Option<Arc<dyn crate::goal::GoalCapability>>,
     /// Fencing bit: at most one goal round queued at a time. Set by the gate
     /// before `follow_up`, cleared at that round's settle. Relaxed ordering
     /// is safe: set and clear both happen on the actor's single thread, and
     /// the goal gate never runs concurrently with itself (see the `armed`
     /// rationale in `GoalBridge`).
+    #[cfg(feature = "goal")]
     goal_continuation_reserved: AtomicBool,
     /// Identity of the reserved round, for the settle-time admission check.
-    goal_continuation_round: Mutex<Option<crate::goal_driver::GoalRoundIdentity>>,
+    #[cfg(feature = "goal")]
+    goal_continuation_round: Mutex<Option<crate::goal::GoalRoundIdentity>>,
     /// Plugin `SessionStart` hook fires once per session lifetime, before
     /// the first user turn. Restored sessions arm it at Ready (they already
     /// "started"); Open/NewSession re-arm per session switch.
@@ -552,7 +554,7 @@ pub fn spawn_engine(
     fresh: bool,
     project: Option<PathBuf>,
     thread_id: String,
-    goal_bridge: Option<Arc<crate::goal_tools::GoalBridge>>,
+    goal_bridge: Option<Arc<dyn crate::goal::GoalCapability>>,
     parent_session: Option<String>,
     extra_granted_roots: &[PathBuf],
     tool_env: crate::sandbox::ToolEnv,
@@ -650,7 +652,9 @@ pub fn spawn_engine(
         awaiting_answers: AtomicBool::new(false),
         awaiting_abort: AtomicBool::new(false),
         goal_bridge,
+        #[cfg(feature = "goal")]
         goal_continuation_reserved: AtomicBool::new(false),
+        #[cfg(feature = "goal")]
         goal_continuation_round: Mutex::new(None),
         session_start_fired: AtomicBool::new(false),
         granted_roots: {
@@ -1239,6 +1243,7 @@ async fn run_actor(
         match builder.open(session_path).await {
             Ok(mut s) => {
                 attach_orchestrators(&mut s, &background);
+                #[cfg(feature = "plugins")]
                 attach_plugin_hooks(&mut s, &tool_cwd);
                 attach_prefix_gate(&mut s, &notice_tx, &thread_id);
                 adopt_session_model(&mut s, &mut harness_model, &state).await;
@@ -1291,6 +1296,7 @@ async fn run_actor(
             match builder.with_session_id(thread_id.clone()).build().await {
                 Ok(mut s) => {
                     attach_orchestrators(&mut s, &background);
+                    #[cfg(feature = "plugins")]
                     attach_plugin_hooks(&mut s, &cwd);
                     attach_prefix_gate(&mut s, &notice_tx, &thread_id);
                     // A fresh session is pinned to the facade thread's id.
@@ -1657,6 +1663,7 @@ async fn run_actor(
                 // Plugin lifecycle: `SessionStart` fires once per session,
                 // before the first user turn (fail-open, detached).
                 if !state.session_start_fired.swap(true, Ordering::SeqCst) {
+                    #[cfg(feature = "plugins")]
                     crate::plugin_hooks::fire(
                         crate::plugin_hooks::HookEvent::SessionStart,
                         cwd.to_str(),
@@ -1684,6 +1691,9 @@ async fn run_actor(
                 if shutdown_after_run {
                     break;
                 }
+                #[cfg(not(feature = "goal"))]
+                let _ = &settlement;
+                #[cfg(feature = "goal")]
                 goal_housekeeping(
                     &settlement.result,
                     settlement.abort_requested,
@@ -1694,6 +1704,7 @@ async fn run_actor(
                 if shutdown_after_run {
                     break;
                 }
+                #[cfg(feature = "goal")]
                 chain_goal_rounds(
                     &mut session,
                     &handle,
@@ -1884,6 +1895,7 @@ async fn run_actor(
                 // Resume path: a goal was re-armed while the agent was idle.
                 // Chain continuation rounds only when the gate actually owes
                 // one — no round, no run (continue_ with empty queues errors).
+                #[cfg(feature = "goal")]
                 if !state.running.load(Ordering::Relaxed) {
                     let handle = session.handle();
                     chain_goal_rounds(

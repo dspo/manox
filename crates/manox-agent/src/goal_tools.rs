@@ -25,9 +25,9 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::goal::{
-    BLOCKED_MIN_GOAL_ROUNDS, GOAL_EVENT_VERSION, GoalActor, GoalBlockReason, GoalEvent,
-    GoalEventKind, GoalFoldState, GoalOperation, GoalStatus, ThreadGoal, apply_goal_event,
-    validate_block_reason,
+    BLOCKED_MIN_GOAL_ROUNDS, GOAL_EVENT_VERSION, GoalActor, GoalBlockReason, GoalCapability,
+    GoalEvent, GoalEventKind, GoalFoldState, GoalOperation, GoalStatus, ThreadGoal,
+    apply_goal_event, validate_block_reason,
 };
 use crate::goal_driver::{render_goal_blocked_wrapup, render_goal_complete_wrapup};
 use crate::thread::ThreadEvent;
@@ -621,30 +621,145 @@ fn schema<T: JsonSchema>() -> serde_json::Value {
 
 // ─── tools ──────────────────────────────────────────────────────────────────
 
+impl crate::goal::GoalCapability for GoalBridge {
+    fn seed_from_journal(&self, goal: Option<serde_json::Value>) {
+        self.seed_from_journal(goal)
+    }
+    fn set_sender(&self, tx: mpsc::UnboundedSender<BackendNotice>) {
+        self.set_sender(tx)
+    }
+    fn snapshot(&self) -> Option<ThreadGoal> {
+        self.snapshot()
+    }
+    fn snapshot_json(&self) -> String {
+        self.snapshot_json()
+    }
+    fn emit(&self, goal: Option<ThreadGoal>) {
+        self.emit(goal)
+    }
+    fn armed(&self) -> bool {
+        self.armed()
+    }
+    fn disarm(&self) {
+        self.disarm()
+    }
+    fn mark_goal_round_active(&self, active: bool) {
+        self.mark_goal_round_active(active)
+    }
+    fn goal_round_active(&self) -> bool {
+        self.goal_round_active()
+    }
+    fn create_goal(
+        &self,
+        objective: String,
+        token_budget: Option<u64>,
+        max_rounds: Option<u64>,
+        actor: GoalActor,
+    ) -> Result<ThreadGoal> {
+        self.create_goal(objective, token_budget, max_rounds, actor)
+    }
+    fn edit_goal(
+        &self,
+        objective: String,
+        token_budget: Option<u64>,
+        max_rounds: Option<u64>,
+        actor: GoalActor,
+    ) -> Result<ThreadGoal> {
+        self.edit_goal(objective, token_budget, max_rounds, actor)
+    }
+    fn replace_goal(
+        &self,
+        objective: String,
+        token_budget: Option<u64>,
+        max_rounds: Option<u64>,
+        actor: GoalActor,
+    ) -> Result<ThreadGoal> {
+        self.replace_goal(objective, token_budget, max_rounds, actor)
+    }
+    fn set_goal_status(
+        &self,
+        status: GoalStatus,
+        reason: Option<GoalBlockReason>,
+        actor: GoalActor,
+    ) -> Result<ThreadGoal> {
+        self.set_goal_status(status, reason, actor)
+    }
+    fn clear_goal(&self, actor: GoalActor) -> Result<()> {
+        self.clear_goal(actor)
+    }
+    fn set_status(
+        &self,
+        status: GoalStatus,
+        reason: Option<GoalBlockReason>,
+        actor: GoalActor,
+    ) -> Result<ThreadGoal> {
+        self.set_status(status, reason, actor)
+    }
+    fn model_update(&self, status: GoalStatus, reason: Option<String>) -> Result<String> {
+        self.model_update(status, reason)
+    }
+    fn create(
+        &self,
+        objective: String,
+        token_budget: Option<u64>,
+        max_rounds: Option<u64>,
+        actor: GoalActor,
+    ) -> Result<ThreadGoal> {
+        self.create(objective, token_budget, max_rounds, actor)
+    }
+    fn edit(
+        &self,
+        objective: String,
+        token_budget: Option<u64>,
+        max_rounds: Option<u64>,
+        actor: GoalActor,
+    ) -> Result<ThreadGoal> {
+        self.edit(objective, token_budget, max_rounds, actor)
+    }
+    fn replace(
+        &self,
+        objective: String,
+        token_budget: Option<u64>,
+        max_rounds: Option<u64>,
+        actor: GoalActor,
+    ) -> Result<ThreadGoal> {
+        self.replace(objective, token_budget, max_rounds, actor)
+    }
+    fn account_round(
+        &self,
+        round: u64,
+        revision: u64,
+        goal_id: String,
+        tokens_delta: u64,
+    ) -> Result<ThreadGoal> {
+        self.account_round(round, revision, goal_id, tokens_delta)
+    }
+}
+
 pub struct GetGoalTool {
-    bridge: Arc<GoalBridge>,
+    bridge: Arc<dyn GoalCapability>,
 }
 
 pub struct CreateGoalTool {
-    bridge: Arc<GoalBridge>,
+    bridge: Arc<dyn GoalCapability>,
 }
 
 pub struct UpdateGoalTool {
-    bridge: Arc<GoalBridge>,
+    bridge: Arc<dyn GoalCapability>,
 }
 
 impl GetGoalTool {
-    pub fn new(bridge: Arc<GoalBridge>) -> Self {
+    pub fn new(bridge: Arc<dyn GoalCapability>) -> Self {
         Self { bridge }
     }
 }
 impl CreateGoalTool {
-    pub fn new(bridge: Arc<GoalBridge>) -> Self {
+    pub fn new(bridge: Arc<dyn GoalCapability>) -> Self {
         Self { bridge }
     }
 }
 impl UpdateGoalTool {
-    pub fn new(bridge: Arc<GoalBridge>) -> Self {
+    pub fn new(bridge: Arc<dyn GoalCapability>) -> Self {
         Self { bridge }
     }
 }
@@ -825,7 +940,10 @@ mod tests {
     /// journal route); `_dir` is kept so the call sites stay put.
     fn bridge_in(
         _dir: &tempfile::TempDir,
-    ) -> (Arc<GoalBridge>, mpsc::UnboundedReceiver<BackendNotice>) {
+    ) -> (
+        Arc<dyn GoalCapability>,
+        mpsc::UnboundedReceiver<BackendNotice>,
+    ) {
         let (tx, rx) = mpsc::unbounded_channel();
         let bridge = GoalBridge::new("t1".into(), None);
         bridge.set_sender(tx);

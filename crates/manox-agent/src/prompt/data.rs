@@ -55,22 +55,10 @@ pub struct WorktreePromptData {
     pub path: String,
 }
 
-/// Main-thread system prompt payload.
-#[derive(Debug, Clone, Serialize)]
-pub struct MainSystemPromptData {
-    /// Plain-markdown static prose, embedded at compile time. Carried as a
-    /// variable so the template body stays a thin layout shell and edits to
-    /// the prose never touch Rust.
-    pub static_body: &'static str,
-    pub skills: Vec<SkillSummaryPromptData>,
-    pub language: LanguagePromptData,
-    pub runtime: RuntimeIdentityPromptData,
-}
-
 /// Final system-message assembly at the `build_completion_request` boundary.
 ///
 /// `base` is the pre-rendered base prompt: for the main thread, the rendered
-/// [`MainSystemPromptData`]; for a sub-agent, its `agents/*.md` system body.
+/// base prompt; for a sub-agent, its `agents/*.md` system body.
 /// `language` is `Some` only for sub-agents (the main base already bakes the
 /// directive in).
 #[derive(Debug, Clone, Serialize)]

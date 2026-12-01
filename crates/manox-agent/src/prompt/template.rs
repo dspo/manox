@@ -16,11 +16,6 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PromptTemplate {
     // --- system head ---
-    /// Main-thread system prompt: static prose + skills + language + runtime
-    /// identity. The static prose is carried as a `&'static str` data field so
-    /// the template body stays a thin layout shell and the prose remains a
-    /// plain-markdown file.
-    SystemMain,
     /// Final system message assembly: a pre-rendered base plus optional
     /// sub-agent worktree context. Rendered once at the
     /// `build_completion_request` boundary so no `push_str` lands in flow code.
@@ -46,7 +41,6 @@ impl PromptTemplate {
     /// builds; changing a key is a breaking change to the renderer.
     pub const fn name(self) -> &'static str {
         match self {
-            Self::SystemMain => "system/main.tera.md",
             Self::SystemAssembly => "system/assembly.tera.md",
             Self::WrapperMaxTurnsSummary => "wrapper/max_turns_summary.tera.md",
             Self::WrapperMaxTokensDirective => "wrapper/max_tokens_directive.tera.md",
@@ -67,8 +61,7 @@ impl PromptTemplate {
 /// every variant registered" — the renderer pairs this against its
 /// `(variant, source)` table and panics at startup if a variant lacks a
 /// template file, rather than deferring the failure to a render-time 500.
-pub const ALL: [PromptTemplate; 11] = [
-    PromptTemplate::SystemMain,
+pub const ALL: [PromptTemplate; 10] = [
     PromptTemplate::SystemAssembly,
     PromptTemplate::WrapperMaxTurnsSummary,
     PromptTemplate::WrapperMaxTokensDirective,

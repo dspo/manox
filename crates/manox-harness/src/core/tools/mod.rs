@@ -12,6 +12,7 @@ pub mod grep;
 pub mod ls;
 pub mod path_utils;
 pub mod read;
+#[cfg(feature = "codemode")]
 pub mod toolspipe;
 pub mod truncate;
 pub mod write;
@@ -19,6 +20,15 @@ pub mod write;
 use crate::tool::AgentTool;
 use std::collections::HashMap;
 use std::sync::Arc;
+
+/// A synchronous read of the session's authoritative active-tool selection,
+/// evaluated per nested ToolsPipe call. `Some(names)` is the allowlist in
+/// force; `None` means the session never narrowed and the full mounted set
+/// plays. Erased so this harness-core module stays decoupled from the host
+/// session type. Lives here (not in the gated `toolspipe` module) because it
+/// is a pure type the host's tool-assembly mirror carries even when the
+/// QuickJS tool itself is gated off.
+pub type ActiveToolSelection = Arc<dyn Fn() -> Option<Vec<String>> + Send + Sync>;
 
 /// A registry of tools, keyed by name.
 pub struct ToolRegistry {

@@ -17,7 +17,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::background_task::TaskSnapshot;
 use crate::db::{HistoryEntry, UiNoteRecord};
-use crate::goal::ThreadGoal;
+use crate::goal::{GoalCapability, ThreadGoal};
+#[cfg(feature = "goal")]
 use crate::goal_tools::GoalBridge;
 use crate::language_model::{MessageContent, ReasoningEffort, Role, StopReason, TokenUsage};
 use crate::message::{Message, MessageUiMetadata};
@@ -383,7 +384,7 @@ pub struct Thread {
 
     /// Shared goal state with the engine's goal tools; `None` only when the
     /// threads db is unavailable (goal features degrade off).
-    goal_bridge: Option<Arc<GoalBridge>>,
+    goal_bridge: Option<Arc<dyn GoalCapability>>,
     cwd_path: Option<String>,
     /// Events buffered by cx-free mutations, drained and broadcast to the
     /// handle's subscribers after each operation (replaces `cx.emit`).
@@ -949,7 +950,10 @@ impl Thread {
         // The goal bridge is shared with the engine's goal tools; its
         // restore seed rides the Ready chain (seed_from_journal): the last
         // `goal` row on the journal chain is the only goal authority.
-        let goal_bridge = Some(GoalBridge::for_thread(&id.0));
+        #[cfg(feature = "goal")]
+        let goal_bridge: Option<Arc<dyn GoalCapability>> = Some(GoalBridge::for_thread(&id.0));
+        #[cfg(not(feature = "goal"))]
+        let goal_bridge: Option<Arc<dyn GoalCapability>> = None;
         let SpawnedEngine {
             engine,
             events,
@@ -1031,6 +1035,7 @@ impl Thread {
         if self.engine.is_some() {
             return;
         }
+        #[cfg(feature = "goal")]
         if self.goal_bridge.is_none() {
             self.goal_bridge = Some(GoalBridge::for_thread(&self.id.0));
         }
@@ -1786,7 +1791,7 @@ impl Thread {
         }
     }
 
-    fn goal_bridge_or_bail(&self) -> anyhow::Result<Arc<GoalBridge>> {
+    fn goal_bridge_or_bail(&self) -> anyhow::Result<Arc<dyn GoalCapability>> {
         self.goal_bridge
             .clone()
             .ok_or_else(|| anyhow::anyhow!("goal store unavailable"))

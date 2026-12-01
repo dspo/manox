@@ -18,16 +18,9 @@ use manox_harness::coding_agent::AgentSession;
 use manox_harness::harness::HarnessHandle;
 use manox_harness::types::{AgentMessage, ContentBlock};
 
-use crate::goal::{GoalActor, GoalBlockReason, GoalStatus, ThreadGoal};
-use crate::goal_tools::GoalBridge;
-
-/// Identity of the one reserved (queued) continuation round.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GoalRoundIdentity {
-    pub goal_id: String,
-    pub revision: u64,
-    pub round: u64,
-}
+use crate::goal::{
+    GoalActor, GoalBlockReason, GoalCapability, GoalRoundIdentity, GoalStatus, ThreadGoal,
+};
 
 /// Goal-budget tokens of one usage report — excludes provider cache reads
 /// by definition (`budget_tokens` parity).
@@ -99,7 +92,7 @@ pub fn render_goal_blocked_wrapup(objective: &str, reason: &str) -> String {
 /// queued (yield).
 pub async fn maybe_queue_goal_round(
     session: &AgentSession,
-    bridge: &Arc<GoalBridge>,
+    bridge: &Arc<dyn GoalCapability>,
     continuation_reserved: &AtomicBool,
     continuation_round: &Mutex<Option<GoalRoundIdentity>>,
     handle: &HarnessHandle,
@@ -182,7 +175,7 @@ pub async fn maybe_queue_goal_round(
 /// durably on user abort, and disarm (never auto-retry) on any failure.
 pub async fn settle_goal_round(
     session: &AgentSession,
-    bridge: &Arc<GoalBridge>,
+    bridge: &Arc<dyn GoalCapability>,
     continuation_reserved: &AtomicBool,
     continuation_round: &Mutex<Option<GoalRoundIdentity>>,
     run_result: &anyhow::Result<Vec<AgentMessage>>,

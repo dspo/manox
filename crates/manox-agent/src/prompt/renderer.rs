@@ -32,7 +32,6 @@ use crate::prompt::template::{self, PromptTemplate};
 // built-in prompt. Each const mirrors the [`PromptTemplate::name`] registry key,
 // so a missing file fails the build rather than surfacing as a runtime render
 // error.
-const TPL_SYSTEM_MAIN: &str = include_str!("templates/system/main.tera.md");
 const TPL_SYSTEM_ASSEMBLY: &str = include_str!("templates/system/assembly.tera.md");
 const TPL_WRAPPER_MAX_TURNS_SUMMARY: &str =
     include_str!("templates/wrapper/max_turns_summary.tera.md");
@@ -53,7 +52,6 @@ const TPL_SKILL_BODY: &str = include_str!("templates/wrapper/skill_body.tera.md"
 /// `(PromptTemplate, source)` for every built-in template: the single source of
 /// truth for what gets parsed into the Tera registry.
 const REGISTRATIONS: &[(PromptTemplate, &str)] = &[
-    (PromptTemplate::SystemMain, TPL_SYSTEM_MAIN),
     (PromptTemplate::SystemAssembly, TPL_SYSTEM_ASSEMBLY),
     (
         PromptTemplate::WrapperMaxTurnsSummary,
@@ -271,8 +269,8 @@ mod tests {
         // when a variant is added — this tripwire makes a forgotten bump
         // fail loudly here rather than letting a new variant ship
         // unregistered.
-        assert_eq!(template::ALL.len(), 11);
-        assert_eq!(REGISTRATIONS.len(), 11);
+        assert_eq!(template::ALL.len(), 10);
+        assert_eq!(REGISTRATIONS.len(), 10);
     }
 
     /// Every data-bearing template must fully substitute its variables against
@@ -291,36 +289,6 @@ mod tests {
         }
 
         {
-            // System head.
-            let main = crate::prompt::MainSystemPromptData {
-                static_body: "STATIC",
-                skills: vec![crate::prompt::SkillSummaryPromptData {
-                    name: "n".to_string(),
-                    description: "d".to_string(),
-                }],
-                language: crate::prompt::LanguagePromptData {
-                    language: "English",
-                },
-                runtime: crate::prompt::RuntimeIdentityPromptData {
-                    cwd: "/c".to_string(),
-                    project: Some("/p".to_string()),
-                    active_worktree: Some(crate::prompt::WorktreePromptData {
-                        branch: "b".to_string(),
-                        path: "/w".to_string(),
-                    }),
-                    os: "macos",
-                    shell: "zsh".to_string(),
-                    python3: "3.12".to_string(),
-                    node: "20".to_string(),
-                    today: "2026-07-14".to_string(),
-                    access_mode: "full-access",
-                },
-            };
-            assert_clean(
-                &render(PromptTemplate::SystemMain, &main).unwrap(),
-                PromptTemplate::SystemMain,
-            );
-
             let assembly = crate::prompt::SystemPromptAssembly {
                 base: "BASE".to_string(),
                 capabilities: crate::prompt::ModelCapabilitiesPromptData::default(),
@@ -431,76 +399,6 @@ mod tests {
         assert_eq!(
             render_command_body(broken, "args"),
             broken.replace("{{ arguments }}", "args")
-        );
-    }
-
-    /// W1 byte-freeze: one representative main system-prompt render with every
-    /// branch live (skills block, project and worktree rows). This is
-    /// the head of the cached prefix of every request; the bytes are pinned
-    /// exactly, whitespace-control newlines included.
-    #[test]
-    fn main_system_prompt_bytes_are_frozen() {
-        let main = crate::prompt::MainSystemPromptData {
-            static_body: "STATIC",
-            skills: vec![crate::prompt::SkillSummaryPromptData {
-                name: "n".to_string(),
-                description: "d".to_string(),
-            }],
-            language: crate::prompt::LanguagePromptData {
-                language: "English",
-            },
-            runtime: crate::prompt::RuntimeIdentityPromptData {
-                cwd: "/c".to_string(),
-                project: Some("/p".to_string()),
-                active_worktree: Some(crate::prompt::WorktreePromptData {
-                    branch: "b".to_string(),
-                    path: "/w".to_string(),
-                }),
-                os: "macos",
-                shell: "zsh".to_string(),
-                python3: "3.12".to_string(),
-                node: "20".to_string(),
-                today: "2026-07-14".to_string(),
-                access_mode: "full-access",
-            },
-        };
-        assert_eq!(
-            render(PromptTemplate::SystemMain, &main).unwrap(),
-            r##"STATIC
-
-## Available skills (consult their full body via the `skill` tool on demand)
-- n: d
-
-
-## Tool preferences
-Prefer Grep/Glob/Ls over raw grep/find/ls in Bash — no sandbox, no approval, bounded structured output. Use Bash shell commands only when the tool's feature set is insufficient (pipes, complex flags, chained commands).
-ToolsPipe runs a short JavaScript script in a sandboxed VM that calls your other tools (`tools.<name>(args)`); only what the script prints or returns reaches the conversation. Reach for it when tool calls chain or fan out: a later call depends on an earlier result, you would sweep many files or commands and only the filtered aggregate matters (grep/read across many files, many bash probes), or you would branch on results. One script replaces the round-trips, and the bulk raw output never reaches the context. Skip it for a single call, for calls you would batch anyway, or for anything needing timers, fetch, or filesystem primitives — the sandbox computes only; all effects go through `tools`.
-File-system and Bash calls run in the conversation's working directory unless `cwd` says otherwise: omit `cwd` for work there, and pass it when this call targets another directory (another checkout, a worktree, or a subdirectory). `cwd` is an array `[dir, ...subdirs]` that locates this call only — it never changes the conversation's directory (only the host moves it). Elements join in order: an absolute element resets the base, a relative first element resolves against the conversation's directory. Express the target in `path` relative to `cwd` rather than stacking subdirs. Never `cd` inside a Bash command to reach a directory — `cd` does not move the conversation's working directory; pass `cwd`.
-
-## Conversation title
-When the conversation's topic becomes clear — usually within your first response — and each time it materially shifts, set the session title by running:
-`printf '\033]2;%s\007' '<title>'`
-Constraints: short (at most 40 characters), single line, no surrounding quotes, no apostrophes/single quotes, no Markdown in the title itself (an apostrophe would break the quoting of the command above); match the user's language; keep distinguishing identifiers (issue/PR numbers, file names, commands). Do not re-emit an unchanged title. Emit it as a plain standalone `printf` — no redirection, no echoing it through other output — so hosts watching for the escape sequence receive it verbatim.
-
-## Concurrency model
-Foreground tool calls (Bash without `run_in_background`) block this turn. Background Bash (`run_in_background: true`) returns a task id immediately and its completion arrives as a message that wakes the idle session — never use `sleep` or poll loops to wait for a background task. While it runs, keep working on independent steps; block on it with `BashOutput` (`wait: true`, `timeout_ms`) only when your next step genuinely needs its result (a CI run gating a merge, a build the next command consumes) — an expired wait leaves the task running. `TaskList` enumerates background tasks; `TaskStop` cancels one.
-
-## Language
-
-Unless the user specifies otherwise, write your user-facing responses in English.
-
-## Runtime identity
-
-- Current working directory: `/c`
-- Project root: `/p`
-- Active worktree: `b` at `/w`
-- Operating system: macos
-- Default shell: zsh
-- python3: 3.12
-- node: 20
-- Today: 2026-07-14
-- Access mode: full-access. Modes: sandbox (writes under the workspace, the manox home (~/.manox), and temp areas; bash confined to the sandbox profile), full-access (no sandbox; bash unsandboxed, fs mutations unfenced). A denied bash or fs write is reported as `[sandbox: file access denied under <mode> mode]`; when full access would let a denied call succeed, retry the exact same call once with `require_escalated: true` + a one-sentence `justification` — the approval prompt asks the user. Never escalate speculatively.
-"##
         );
     }
 }

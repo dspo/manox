@@ -1624,6 +1624,7 @@ impl ThreadStore {
             if archived {
                 // Plugin lifecycle: archiving ends the session's working life
                 // (sessions are archived, never deleted). Fail-open, detached.
+                #[cfg(feature = "plugins")]
                 crate::plugin_hooks::fire(
                     crate::plugin_hooks::HookEvent::SessionEnd,
                     None,

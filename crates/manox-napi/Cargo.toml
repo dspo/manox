@@ -34,8 +34,16 @@ workspace = true
 # The binding re-exposes the runtime's capability sets as feature passthroughs;
 # `default` carries the full runtime. An embedder that wants a lean addon builds
 # with --no-default-features and re-enables only what it serves.
-default = ["mcp"]
+default = ["mcp", "codemode", "goal", "web", "plugins"]
 # The MCP face: the agent-side registry *and* the session-core gateway that
 # serves start/stop. Both halves are the feature — the registry alone lets a
 # host see the servers without the gateway that drives them.
 mcp = ["manox-agent/mcp", "manox-session-core/mcp"]
+# The domain passthroughs mirror manox-agent's optional domains; without
+# them the workspace's default-features=false edge would silently shrink
+# `cargo build -p manox-napi` below the full runtime this default claims
+# to carry.
+codemode = ["manox-session-core/codemode"]
+goal = ["manox-agent/goal"]
+web = ["manox-agent/web"]
+plugins = ["manox-agent/plugins"]
