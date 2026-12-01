@@ -30,7 +30,14 @@ workspace 根对 `manox-agent` / `manox-session-core` / `manox-ahp-runtime` 声�
 | `manox-ahp-runtime` | `mcp` | customizations 种子 + start/stop | 关 → 无 rmcp |
 | `manox-ahp` | `axum-ws` | axum WebSocket transport arm | 关 → 无 axum |
 | `manox-agent` | `mcp` | MCP client registry | 关 → 无 rmcp |
+| `manox-agent` | `codemode` | ToolsPipe 工具（QuickJS，经 harness passthrough） | 关 → 无 QuickJS |
+| `manox-agent` | `goal` | GoalBridge/goal 工具/driver rounds（GoalCapability seam 之后的逻辑） | 关 → seam 之外的目标逻辑缺席，类型/fold 保留 |
+| `manox-agent` | `web` | WebExplore 浏览器套件 + web_fetch（suite 切换机械保留） | 关 → 工具缺席，capability seam handler 保留 |
+| `manox-agent` | `plugins` | 插件 registry/marketplace/lifecycle hooks（plugin_surface seam 之后的逻辑） | 关 → surface 扫空，registry 机械缺席 |
 | `manox-providers` | `remote-models` | 远程模型目录拉取（reqwest/url） | 关 → 仅本地配置 |
+
+直连消费边（如 `manox-napi`）的 `default` 必须把这些域 passthrough 全带上
+（否则 workspace 的 `default-features = false` 边会静默缩水）。
 
 `manox-napi` 是这套 passthrough 模式的现成范例：`default` 携带完整 runtime，
 内嵌者 `--no-default-features` 后只重新启用自己服务的子系统。
@@ -81,16 +88,19 @@ cargo tree -p manox-session-core --no-default-features -e normal | grep -i axum
 # 期望：无输出
 ```
 
-## 5. 尚未门控的域（后续工作）
+## 5. 已门控的域（本 PR）
 
-以下域目前**硬编译**（`manox-harness` 无 feature），lean build 仍携带它们；
-把它们 feature 化是后续的剪裁工作，不在本 PR：
+以下域已在本 PR feature 化（默认 on；`manox-agent` 的
+`codemode` / `goal` / `web` / `plugins` 四 feature；codemode 经 harness
+passthrough 到 `manox-tools-pipe`，napi 直连边同样 passthrough，见 §2）：
 
-- browser suites（`x-manox-work/browserSuitesChanged` + `x-manox/browserOp`）
-- goal（持久自治）
-- plugins / marketplaces（Claude Code 插件生态）
-- codemode / tools-pipe（QuickJS；`CodeModeToggle` 默认 Off，但 crate 仍链入）
-- title agent / approval review agent（额外 LLM 旁路）
+- codemode / tools-pipe（QuickJS；最大二进制死重）
+- browser suites / WebExplore + web_fetch（`web`）
+- goal（持久自治；GoalCapability seam）
+- plugins / marketplaces / lifecycle hooks（`plugins`；plugin_surface seam）
+
+Title 旁路 agent 已在上游退役（#1031，titles 走 OSC 2）；审批无 reviewer
+旁路（`approval.rs` 是纯模式门）——两者无需门控。
 
 门控这些域**只作用于逻辑层**（driver/tools/通道 + 重依赖），**不作用于
 journal schema 层**。`core/session/event` 的域事件 payload 是 opaque

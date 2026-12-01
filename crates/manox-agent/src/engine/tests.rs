@@ -1169,8 +1169,11 @@ fn test_engine_state() -> Arc<EngineState> {
         stale_questions: std::sync::Mutex::new(std::collections::HashSet::new()),
         awaiting_answers: std::sync::atomic::AtomicBool::new(false),
         awaiting_abort: std::sync::atomic::AtomicBool::new(false),
+        #[cfg(feature = "goal")]
         goal_bridge: None,
+        #[cfg(feature = "goal")]
         goal_continuation_reserved: AtomicBool::new(false),
+        #[cfg(feature = "goal")]
         goal_continuation_round: Mutex::new(None),
         granted_roots: crate::granted_roots::GrantedRoots::new(cwd.clone()),
         last_cwd_note: Mutex::new(None),
