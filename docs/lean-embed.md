@@ -18,8 +18,9 @@ terminal 拒绝面等都不该进二进制。
 
 ## 2. feature 面（选择住在每个消费边）
 
-workspace 根对 `manox-agent` / `manox-session-core` / `manox-ahp-runtime` 声明
-`default-features = false`，把子系统选择下放到每个消费边。各 crate 的 feature：
+workspace 根对 `manox-agent` / `manox-session-core` / `manox-ahp-runtime` /
+`manox-harness` 声明 `default-features = false`，把子系统选择下放到每个消费边。
+各 crate 的 feature：
 
 | crate | feature | 承载 | lean 时 |
 |---|---|---|---|
@@ -29,6 +30,7 @@ workspace 根对 `manox-agent` / `manox-session-core` / `manox-ahp-runtime` 声�
 | `manox-ahp-runtime` | `terminal` | terminal 通道拒绝面（无 PTY） | 关 → 路由层拒绝 |
 | `manox-ahp-runtime` | `mcp` | customizations 种子 + start/stop | 关 → 无 rmcp |
 | `manox-ahp` | `axum-ws` | axum WebSocket transport arm | 关 → 无 axum |
+| `manox-harness` | `codemode` | ToolsPipe 工具（内核侧，QuickJS） | 关 → 无 QuickJS |
 | `manox-agent` | `mcp` | MCP client registry | 关 → 无 rmcp |
 | `manox-agent` | `codemode` | ToolsPipe 工具（QuickJS，经 harness passthrough） | 关 → 无 QuickJS |
 | `manox-agent` | `goal` | GoalBridge/goal 工具/driver rounds（GoalCapability seam 之后的逻辑） | 关 → seam 之外的目标逻辑缺席，类型/fold 保留 |
